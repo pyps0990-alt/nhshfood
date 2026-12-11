@@ -6,6 +6,7 @@ import { useStudentAuth, useStudentAuthHydrated } from "@/lib/student-auth";
 import { useT } from "@/lib/i18n";
 import { Segmented } from "@/components/glass/Segmented";
 import { NavBar, IconButton } from "@/components/glass/NavBar";
+import { taipeiIsoDate } from "@/lib/time";
 import { TabBar } from "@/components/glass/TabBar";
 import { usePaymentStatus } from "@/components/glass/PaymentMethodPicker";
 import { MemberBarcode } from "@/components/MemberBarcode";
@@ -163,14 +164,18 @@ function WalletPageInner() {
   }, [hydrated, student, router, fetchWallet]);
 
   /* Derived stats */
-  const totalIn = transactions.filter(tx => tx.amount > 0).reduce((s, tx) => s + tx.amount, 0);
-  const totalOut = transactions.filter(tx => tx.amount < 0).reduce((s, tx) => s + Math.abs(tx.amount), 0);
+  // This month only (Taipei): lifetime totals never matched the balance
+  // people saw, because refunds and closures move money both ways.
+  const monthKey = taipeiIsoDate().slice(0, 7);
+  const thisMonth = transactions.filter(tx => tx.createdAt && taipeiIsoDate(new Date(tx.createdAt)).startsWith(monthKey));
+  const totalIn = thisMonth.filter(tx => tx.amount > 0).reduce((s, tx) => s + tx.amount, 0);
+  const totalOut = thisMonth.filter(tx => tx.amount < 0).reduce((s, tx) => s + Math.abs(tx.amount), 0);
   const filteredTx = filter === "all" ? transactions : transactions.filter(tx => tx.type === filter);
 
   if (!student || loading) {
     return (
       <div className="flex-1 flex flex-col">
-        <NavBar title={t("wallet")} />
+        <NavBar title={t("wallet")} backHref="/me" />
         <main className="flex-1 px-4 py-4 max-w-lg mx-auto w-full space-y-3 animate-pulse">
           {/* Balance card skeleton */}
           <div className="rounded-[28px] lg-tinted opacity-70 p-5">
@@ -206,6 +211,7 @@ function WalletPageInner() {
     <div className="flex-1 flex flex-col has-tabbar">
       <NavBar
         large
+        backHref="/me"
         title={t("wallet")}
         right={
           <IconButton label="會員條碼" onClick={() => setShowBarcode(!showBarcode)}>
@@ -263,7 +269,7 @@ function WalletPageInner() {
               <div className="w-7 h-7 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center">
                 <IconArrowDown size={14} className="text-emerald-600 dark:text-emerald-400" />
               </div>
-              <span className="text-[11px] text-stone-500 dark:text-stone-400 font-medium">總收入</span>
+              <span className="text-[11px] text-stone-500 dark:text-stone-400 font-medium">本月存入</span>
             </div>
             <p className="text-lg font-black text-emerald-600 dark:text-emerald-400 font-mono">+${totalIn}</p>
           </div>
@@ -272,7 +278,7 @@ function WalletPageInner() {
               <div className="w-7 h-7 rounded-lg bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
                 <IconArrowUp size={14} className="text-red-500 dark:text-red-400" />
               </div>
-              <span className="text-[11px] text-stone-500 dark:text-stone-400 font-medium">總支出</span>
+              <span className="text-[11px] text-stone-500 dark:text-stone-400 font-medium">本月花費</span>
             </div>
             <p className="text-lg font-black text-red-500 dark:text-red-400 font-mono">-${totalOut}</p>
           </div>
