@@ -616,6 +616,7 @@ body, .dark body { background: transparent !important; color: var(--label); font
 .lg-status[data-s="ready"]            { color: #1F8A3B; background: rgba(52, 199, 89, 0.16); }
 .lg-status[data-s="picked_up"]        { color: var(--label-2); background: var(--fill-3); }
 .lg-status[data-s="cancelled"], .lg-status[data-s="payment_failed"] { color: #D70015; background: rgba(255, 59, 48, 0.13); }
+.lg-status[data-s="stale"]            { color: var(--label-2); background: var(--fill-3); }
 .dark .lg-status[data-s="awaiting_payment"], .dark .lg-status[data-s="pending"] { color: var(--sys-orange); }
 .dark .lg-status[data-s="confirmed"] { color: var(--sys-blue); }
 .dark .lg-status[data-s="ready"] { color: var(--sys-green); }
@@ -809,3 +810,7 @@ html[data-glass="off"] .lg-sheet, html[data-glass="off"] .lg-nav[data-scrolled="
 .ios-tabbar[data-min="true"] .ios-tab-label { opacity: 0; height: 0; overflow: hidden; }
 /* Content needs room above the floating bar */
 .has-tabbar { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+/* A floating action bar that sits just above the tab bar (menu cart bar). */
+.lg-float[data-above-tabbar] { bottom: calc(84px + env(safe-area-inset-bottom)); }
+/* Pages with both the tab bar and a floating bar above it */
+.has-tabbar-float { padding-bottom: calc(160px + env(safe-area-inset-bottom)); }

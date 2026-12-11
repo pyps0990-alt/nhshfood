@@ -6,10 +6,11 @@ import { useRef, useState, useEffect, useCallback } from "react";
 import QRCode from "qrcode";
 import { useOrder } from "@/lib/hooks";
 import { NavBar, IconButton } from "@/components/glass/NavBar";
-import { useExitAnimation } from "@/lib/useExitAnimation";
+import { ReorderButton } from "@/components/ReorderButton";
+import { taipeiIsoDate } from "@/lib/time";
 
 const statusMap: Record<string, { label: string; color: string; bg: string; icon: string }> = {
-  pending: { label: "待確認", color: "text-red-700 dark:text-red-400", bg: "bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-800", icon: "pending" },
+  pending: { label: "等待確認", color: "text-red-700 dark:text-red-400", bg: "bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-800", icon: "pending" },
   confirmed: { label: "準備中", color: "text-blue-700 dark:text-blue-400", bg: "bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800", icon: "confirmed" },
   ready: { label: "可取餐", color: "text-emerald-700 dark:text-emerald-400", bg: "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800", icon: "ready" },
   picked_up: { label: "已取餐", color: "text-stone-500 dark:text-stone-400", bg: "bg-stone-50 dark:bg-stone-800 border-stone-200 dark:border-stone-700", icon: "picked_up" },
@@ -103,7 +104,7 @@ function StatusIcon({ type }: { type: string }) {
 }
 
 const steps = ["pending", "confirmed", "ready", "picked_up"];
-const stepLabels = ["待確認", "準備中", "可取餐", "已取餐"];
+const stepLabels = ["等待確認", "準備中", "可取餐", "已取餐"];
 // Percentages line up with each step marker's horizontal center (4 equal-width columns);
 // the final step fills to 100% instead of its column center since there's no next step to lead into.
 const stepPercent = [12.5, 37.5, 62.5, 100];
@@ -115,9 +116,6 @@ export default function OrderStatusPage() {
   const searchParams = useSearchParams();
   const cardRef = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
-  const [showSaveToast, setShowSaveToast] = useState(false);
-  const { mounted: saveToastMounted, closing: saveToastClosing } = useExitAnimation(showSaveToast, 200);
-  const [toastDismissed, setToastDismissed] = useState(false);
   const [prevStatus, setPrevStatus] = useState<string | null>(null);
   const [statusChanged, setStatusChanged] = useState(false);
   const [showPickedUpOverlay, setShowPickedUpOverlay] = useState(false);
@@ -149,13 +147,6 @@ export default function OrderStatusPage() {
   }, [order?.status, prevStatus, order]);
 
   useEffect(() => {
-    if (order && !toastDismissed && !["picked_up", "cancelled", "awaiting_payment", "payment_failed"].includes(order.status)) {
-      const t = setTimeout(() => setShowSaveToast(true), 2500);
-      return () => clearTimeout(t);
-    }
-  }, [order, toastDismissed]);
-
-  useEffect(() => {
     if (!order) return;
     const pickupUrl = `${window.location.origin}/order/${order.id}`;
     QRCode.toDataURL(pickupUrl, { width: 480, margin: 1, color: { dark: "#1c1917", light: "#ffffff" } })
@@ -166,8 +157,6 @@ export default function OrderStatusPage() {
   const handleSaveQRCode = useCallback(async () => {
     if (!order || !qrDataUrl || saving) return;
     setSaving(true);
-    setShowSaveToast(false);
-    setToastDismissed(true);
 
     try {
       const dpr = 3;
@@ -248,7 +237,7 @@ export default function OrderStatusPage() {
       y += 26;
       ctx.fillStyle = "#d6d3d1";
       ctx.font = "10px system-ui, sans-serif";
-      ctx.fillText("內湖高中熱食部 · nhsh-food.vercel.app", w / 2, y);
+      ctx.fillText(`內湖高中熱食部 · ${window.location.host}`, w / 2, y);
 
       const blob = await new Promise<Blob>((resolve, reject) =>
         canvas.toBlob(b => b ? resolve(b) : reject(new Error("toBlob failed")), "image/png")
@@ -280,8 +269,17 @@ export default function OrderStatusPage() {
 
   if (loading) {
     return (
-      <div className="flex-1 flex items-center justify-center">
-        <div className="w-8 h-8 border-3 border-stone-200 dark:border-stone-700 border-t-stone-500 dark:border-t-stone-400 rounded-full animate-spin" />
+      <div className="flex-1 flex flex-col">
+        <NavBar backHref="/orders" title="訂單狀態" />
+        <main className="flex-1 px-4 pt-4 space-y-4 max-w-lg mx-auto w-full" aria-busy="true" aria-label="載入中">
+          <div className="lg-card px-5 pt-6 pb-5 flex flex-col items-center gap-3 animate-pulse">
+            <div className="h-3 w-16 rounded bg-[var(--fill-3)]" />
+            <div className="h-12 w-32 rounded-xl bg-[var(--fill-3)]" />
+            <div className="h-7 w-20 rounded-full bg-[var(--fill-3)]" />
+            <div className="h-[176px] w-[176px] rounded-[22px] bg-[var(--fill-3)] mt-2" />
+          </div>
+          <div className="lg-card h-24 animate-pulse" />
+        </main>
       </div>
     );
   }
@@ -306,6 +304,13 @@ export default function OrderStatusPage() {
   const deptLabel = order.department === "breakfast" ? "早餐部" : "午餐部";
   const currentStep = steps.indexOf(order.status);
   const progressPct = currentStep >= 0 ? stepPercent[currentStep] : 0;
+  const justPlaced = searchParams.get("new") === "1";
+  // Orders still "waiting" from an earlier day were never closed at the counter.
+  const orderDay = order.pickupDate && /^\d{4}-\d{2}-\d{2}$/.test(order.pickupDate)
+    ? order.pickupDate
+    : order.createdAt ? taipeiIsoDate(new Date(order.createdAt)) : "";
+  const stale = ["pending", "confirmed", "ready"].includes(order.status) && !!orderDay && orderDay < taipeiIsoDate();
+  const showQr = !terminalNoPickup && order.status !== "picked_up" && !stale && !!qrDataUrl;
   const displayNumber = order.orderNumber.length > 6
     ? order.orderNumber.slice(-4)
     : order.orderNumber;
@@ -320,11 +325,11 @@ export default function OrderStatusPage() {
       )}
 
       <NavBar
-        backHref="/"
+        backHref="/orders"
         title="訂單狀態"
         subtitle={deptLabel}
         right={
-          qrDataUrl && !["cancelled", "awaiting_payment", "payment_failed"].includes(order.status) ? (
+          showQr ? (
             <IconButton label="儲存 QR Code" onClick={handleSaveQRCode}>
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" /></svg>
             </IconButton>
@@ -332,7 +337,15 @@ export default function OrderStatusPage() {
         }
       />
 
-      <main className="flex-1 px-4 pt-4 pb-32 space-y-4 max-w-lg mx-auto w-full">
+      <main className="flex-1 px-4 pt-4 pb-[calc(32px+env(safe-area-inset-bottom))] space-y-4 max-w-lg mx-auto w-full">
+        {justPlaced && order.status === "pending" && (
+          <div className="lg-card px-4 py-3 flex items-center gap-3 lg-rise" role="status">
+            <span className="w-8 h-8 rounded-full grid place-items-center shrink-0" style={{ background: "rgba(52,199,89,.16)", color: "var(--sys-green)" }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+            </span>
+            <p className="text-[14px] lg-ink">訂單已送出，店家確認後就會開始準備。</p>
+          </div>
+        )}
         {paymentFlag === "failed" && unpaid && (
           <div className="lg-card px-4 py-3 text-[14px] text-red-600 dark:text-red-400 font-medium lg-rise" role="alert">付款未完成，可以再試一次。</div>
         )}
@@ -348,31 +361,32 @@ export default function OrderStatusPage() {
                 {status.label}
               </span>
             </div>
-            {(order.status === "pending" || order.status === "confirmed") && (
+            {stale ? (
+              <p className="mt-3 text-[14px] font-medium" style={{ color: "var(--sys-orange)" }}>這筆訂單已逾時，請洽熱食部櫃台。</p>
+            ) : (order.status === "pending" || order.status === "confirmed") && (
               <div className="mt-3 flex items-center justify-center gap-1.5 text-[13px] lg-ink-2">
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                 <span>
                   {order.status === "pending"
-                    ? `已等待 ${elapsedMin < 1 ? "不到 1" : elapsedMin} 分鐘`
-                    : `準備中 · 約 ${Math.max(1, (order.status === "confirmed" ? 10 : 15) - elapsedMin)} 分鐘`
-                  }
+                    ? `已送出 ${elapsedMin < 1 ? "不到 1" : elapsedMin} 分鐘`
+                    : "店家正在準備"}
+                  {order.pickupTime && ` · ${order.pickupTime} 取餐`}
                 </span>
+              </div>
+            )}
+            {showQr && (
+              <div className="mt-5 flex flex-col items-center gap-2">
+                <div className="p-2.5 rounded-[22px] bg-white shadow-sm">
+                  <img src={qrDataUrl!} alt="取餐 QR Code" width={176} height={176} className="rounded-xl" />
+                </div>
+                <p className="text-[12px] lg-ink-3">取餐時出示這個 QR Code 或號碼</p>
               </div>
             )}
           </div>
 
           {unpaid && <PaymentPanel orderId={order.id} merchantTradeNo={extra.merchantTradeNo || null} total={order.totalPrice} />}
 
-          {!terminalNoPickup && order.status !== "picked_up" && qrDataUrl && (
-            <div className="lg-card p-5 flex flex-col items-center gap-2.5">
-              <div className="p-2.5 rounded-[22px] bg-white shadow-sm">
-                <img src={qrDataUrl} alt="取餐 QR Code" width={176} height={176} className="rounded-xl" />
-              </div>
-              <p className="text-[12px] lg-ink-3">取餐時請出示此 QR Code</p>
-            </div>
-          )}
-
-          {!terminalNoPickup && (
+          {!terminalNoPickup && !stale && (
             <div className="lg-card px-4 py-5 space-y-3">
               <div className="relative h-2 bg-black/8 dark:bg-white/10 rounded-full overflow-hidden">
                 <div
@@ -466,10 +480,10 @@ export default function OrderStatusPage() {
                 </span>
               </div>
             )}
-            {order.pickupTime && (
+            {(order.pickupTime || order.pickupDate) && (
               <div className="flex justify-between text-sm">
                 <span className="lg-ink-3">取餐時間</span>
-                <span className="font-medium lg-ink">{order.pickupTime}</span>
+                <span className="font-medium lg-ink">{[order.pickupDate?.slice(5).replace("-", "/"), order.pickupTime].filter(Boolean).join(" ")}</span>
               </div>
             )}
             {order.note && (
@@ -492,6 +506,11 @@ export default function OrderStatusPage() {
               <span>合計</span>
               <span>${order.totalPrice}</span>
             </div>
+            {["picked_up", "cancelled", "payment_failed"].includes(order.status) && (
+              <div className="mt-4 flex justify-end">
+                <ReorderButton order={order} />
+              </div>
+            )}
           </div>
 
           
@@ -518,44 +537,6 @@ export default function OrderStatusPage() {
         )}
       </main>
 
-      {/* Thumb-zone floating bar */}
-      {order.status !== "picked_up" && !terminalNoPickup && (
-        <div className="lg-float">
-          <div className="lg-thick rounded-full p-1.5 flex gap-1.5">
-            <Link href="/" className="lg-btn flex-1 lg-ink-2">回首頁</Link>
-            <button onClick={handleSaveQRCode} disabled={saving || !qrDataUrl} className="lg-btn flex-1 lg-tinted">
-              {saving ? "儲存中…" : "儲存 QR Code"}
-            </button>
-          </div>
-        </div>
-      )}
-      {terminalNoPickup && !unpaid && (
-        <div className="lg-float">
-          <Link href="/" className="lg-btn lg-btn-lg w-full lg-thick lg-ink">回首頁</Link>
-        </div>
-      )}
-
-      {saveToastMounted && (
-        <div className={`fixed bottom-[calc(88px+env(safe-area-inset-bottom))] inset-x-4 z-50 flex justify-center ${saveToastClosing ? "animate-toast-out" : "animate-toast-in"}`}>
-          <div className="lg-smoke rounded-[26px] px-4 py-3.5 flex items-center gap-3 max-w-sm w-full">
-            <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center shrink-0">
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                <polyline points="7 10 12 15 17 10"/>
-                <line x1="12" y1="15" x2="12" y2="3"/>
-              </svg>
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold">建議保存取餐 QR Code</p>
-              <p className="text-xs text-stone-400 mt-0.5">點擊「儲存」直接存到相簿</p>
-            </div>
-            <div className="flex gap-2 shrink-0">
-              <button onClick={handleSaveQRCode} className="lg-btn lg-btn-sm bg-white text-stone-900">儲存</button>
-              <button onClick={() => { setShowSaveToast(false); setToastDismissed(true); }} className="px-2 py-1.5 text-stone-500 hover:text-white text-xs transition-colors">略過</button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

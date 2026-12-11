@@ -22,9 +22,17 @@ export async function GET() {
           status: o.status,
           totalPrice: o.totalPrice,
           paymentMethod: o.paymentMethod || "cash",
+          pickupDate: o.pickupDate || null,
           pickupTime: o.pickupTime || null,
           itemCount: (o.items || []).reduce((n: number, i: { quantity: number }) => n + i.quantity, 0),
           firstItem: o.items?.[0]?.name || "",
+          // Lets "order again" rebuild the cart without opening each order.
+          items: (o.items || []).map((i: { menuItemId: string; name: string; quantity: number; price: number }) => ({
+            menuItemId: i.menuItemId,
+            name: i.name,
+            quantity: i.quantity,
+            price: i.price,
+          })),
           createdAt: o.createdAt?.toDate?.()?.toISOString?.() ?? null,
         };
       })

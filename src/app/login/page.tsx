@@ -45,7 +45,7 @@ export default function LoginPage() {
       setSuccess(true);
       // Hold the checkmark briefly so the redirect feels intentional, not
       // like the form vanished.
-      setTimeout(() => router.push("/"), 420);
+      setTimeout(() => router.replace(safeNext()), 420);
       return;
     } catch {
       setError("連線失敗，請稍後再試");
@@ -54,7 +54,7 @@ export default function LoginPage() {
     }
   }
 
-  const inputCls = "w-full px-4 py-3 lg-surface border border-white/60 dark:border-white/10 rounded-[22px] text-sm font-medium lg-ink placeholder-stone-400 dark:placeholder-stone-500 focus:outline-none focus:ring-2 focus:ring-[#E23D28]/30 focus:border-[#E23D28] transition-all";
+  const inputCls = "lg-field";
 
   return (
     <main className="flex-1 flex flex-col px-6 py-12">
@@ -123,4 +123,11 @@ export default function LoginPage() {
       </div>
     </main>
   );
+}
+
+/** Where to go after signing in: a same-site path from ?next=, else home. */
+function safeNext(): string {
+  if (typeof window === "undefined") return "/";
+  const next = new URLSearchParams(window.location.search).get("next");
+  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/";
 }

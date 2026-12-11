@@ -176,3 +176,15 @@ export function useMenuTranslate() {
     return name;
   };
 }
+
+/**
+ * Inline bilingual text for screens whose wording is new in the redesign:
+ * `l("首頁", "Home")`. Keeps the language setting working without adding a
+ * dictionary key for every one-off label.
+ */
+export function useL() {
+  const locale = useSettings((s) => s.locale);
+  return function l(zh: string, en: string): string {
+    return locale === "en" ? en : zh;
+  };
+}

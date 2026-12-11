@@ -3,27 +3,36 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useL } from "@/lib/i18n";
 
 const TABS = [
   {
     href: "/",
-    label: "首頁",
+    zh: "首頁",
+    en: "Home",
+    match: (p: string) => p === "/",
     icon: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />,
   },
   {
+    href: "/menu",
+    zh: "菜單",
+    en: "Menu",
+    match: (p: string) => p.startsWith("/menu") || p.startsWith("/breakfast") || p.startsWith("/lunch") || p.startsWith("/checkout"),
+    icon: <><path d="M4 3v8a3 3 0 0 0 3 3v7M10 3v8a3 3 0 0 1-3 3M7 3v5" /><path d="M20 15V3a4 4 0 0 0-4 4v6a2 2 0 0 0 2 2h2zm0 0v6" /></>,
+  },
+  {
     href: "/orders",
-    label: "訂單",
+    zh: "訂單",
+    en: "Orders",
+    match: (p: string) => p.startsWith("/orders") || p.startsWith("/order/"),
     icon: <><rect x="5" y="3" width="14" height="18" rx="2.5" /><path d="M9 8h6M9 12h6M9 16h4" /></>,
   },
   {
-    href: "/wallet",
-    label: "錢包",
-    icon: <><rect x="3" y="6" width="18" height="14" rx="3" /><path d="M3 10h18M16 15h2" /></>,
-  },
-  {
-    href: "/settings",
-    label: "設定",
-    icon: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></>,
+    href: "/me",
+    zh: "我的",
+    en: "Me",
+    match: (p: string) => ["/me", "/wallet", "/settings", "/profile"].some((h) => p.startsWith(h)),
+    icon: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
   },
 ] as const;
 
@@ -49,7 +58,8 @@ export function TabBar() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const activeIndex = Math.max(0, TABS.findIndex((t) => (t.href === "/" ? pathname === "/" : pathname.startsWith(t.href))));
+  const l = useL();
+  const activeIndex = Math.max(0, TABS.findIndex((t) => t.match(pathname)));
 
   return (
     <nav
@@ -66,7 +76,7 @@ export function TabBar() {
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={active ? 2.2 : 1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               {t.icon}
             </svg>
-            <span className="ios-tab-label">{t.label}</span>
+            <span className="ios-tab-label">{l(t.zh, t.en)}</span>
           </Link>
         );
       })}
