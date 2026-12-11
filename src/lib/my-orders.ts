@@ -63,7 +63,6 @@ export function useMyOrders({ redirectGuests = false }: { redirectGuests?: boole
   useEffect(() => {
     if (!hydrated) return;
     if (!student) {
-      setOrders(null);
       if (redirectGuests) router.replace("/login?next=/orders");
       return;
     }
@@ -83,7 +82,8 @@ export function useMyOrders({ redirectGuests = false }: { redirectGuests?: boole
     return () => { alive = false; clearInterval(iv); };
   }, [hydrated, student, router, redirectGuests]);
 
-  return { orders, error, hydrated, signedIn: !!student };
+  // A signed-out visitor never sees the last student's orders.
+  return { orders: student ? orders : null, error, hydrated, signedIn: !!student };
 }
 
 /**

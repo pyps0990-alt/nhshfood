@@ -35,11 +35,9 @@ export function CheckoutScreen() {
     () => (["breakfast", "lunch"] as Dept[]).filter((d) => allItems.some((i) => i.department === d)),
     [allItems]
   );
-  const [dept, setDept] = useState<Dept>(() => asDept(params.get("dept")) ?? "breakfast");
+  const [chosenDept, setDept] = useState<Dept>(() => asDept(params.get("dept")) ?? "breakfast");
   // Fall back to whichever counter actually has dishes in the cart.
-  useEffect(() => {
-    if (deptsInCart.length > 0 && !deptsInCart.includes(dept)) setDept(deptsInCart[0]);
-  }, [deptsInCart, dept]);
+  const dept = deptsInCart.length > 0 && !deptsInCart.includes(chosenDept) ? deptsInCart[0] : chosenDept;
 
   const items = allItems.filter((i) => i.department === dept);
   const count = items.reduce((n, i) => n + i.quantity, 0);
@@ -47,8 +45,10 @@ export function CheckoutScreen() {
 
   const dates = useMemo(() => pickupDateOptions(5, new Date(), en), [en]);
   const [pickupDate, setPickupDate] = useState(() => dates[0]?.value ?? "");
-  const [slots, setSlots] = useState<string[] | null>(null);
-  const [pickupTime, setPickupTime] = useState("");
+  // Pickup times as loaded for one counter; null while that counter's are loading.
+  const [loadedSlots, setLoadedSlots] = useState<{ dept: Dept; slots: string[] } | null>(null);
+  const slots = loadedSlots?.dept === dept ? loadedSlots.slots : null;
+  const [chosenTime, setPickupTime] = useState("");
   const [payment, setPayment] = useState<PayMethod>("cash");
   const [walletBalance, setWalletBalance] = useState<number | null>(null);
   const [note, setNote] = useState("");
@@ -58,11 +58,12 @@ export function CheckoutScreen() {
   const missing = params.get("missing");
 
   useEffect(() => {
-    setSlots(null);
+    let alive = true;
     fetch("/api/settings/pickup-slots")
       .then((r) => r.json())
-      .then((data) => setSlots(Array.isArray(data?.[dept]) ? data[dept] : []))
-      .catch(() => setSlots([]));
+      .then((data) => { if (alive) setLoadedSlots({ dept, slots: Array.isArray(data?.[dept]) ? data[dept] : [] }); })
+      .catch(() => { if (alive) setLoadedSlots({ dept, slots: [] }); });
+    return () => { alive = false; };
   }, [dept]);
 
   useEffect(() => {
@@ -75,9 +76,8 @@ export function CheckoutScreen() {
 
   // Only times that are still ahead of us; passed ones are simply not offered.
   const openSlots = useMemo(() => (slots ?? []).filter((s) => !isSlotPassed(s, pickupDate)), [slots, pickupDate]);
-  useEffect(() => {
-    if (pickupTime && !openSlots.includes(pickupTime)) setPickupTime("");
-  }, [openSlots, pickupTime]);
+  // A chosen time that has since passed (or belongs to another day's list) no longer counts.
+  const pickupTime = openSlots.includes(chosenTime) ? chosenTime : "";
 
   const submitting = phase !== "idle";
   const needsTime = (slots?.length ?? 0) > 0 && !pickupTime;

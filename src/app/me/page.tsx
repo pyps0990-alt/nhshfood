@@ -28,7 +28,7 @@ export default function MePage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!student) { setBalance(null); return; }
+    if (!student) return;
     fetch(`/api/wallet?studentId=${encodeURIComponent(student.studentId)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => setBalance(typeof d?.balance === "number" ? d.balance : null))
@@ -133,7 +133,7 @@ export default function MePage() {
             )}
             <Link href="/wallet" className="lg-row">
               <span className="flex-1 ios-body lg-ink">{l("校園錢包", "Campus wallet")}</span>
-              <span className="ios-body lg-ink-2 tabular-nums">{balance === null ? "—" : `$${balance}`}</span>
+              <span className="ios-body lg-ink-2 tabular-nums">{balance === null || !student ? "—" : `$${balance}`}</span>
               <Chevron />
             </Link>
           </div>

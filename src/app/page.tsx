@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { TabBar } from "@/components/glass/TabBar";
 import { FoodThumb } from "@/components/FoodThumb";
 import { ReorderButton } from "@/components/ReorderButton";
@@ -12,6 +12,7 @@ import { useMenuItems, prefetchMenu } from "@/lib/hooks";
 import { useMyOrders, isCurrent, type MyOrder } from "@/lib/my-orders";
 import { defaultDept, isServing, servingLine, taipeiMinutes, DEPTS, type Dept } from "@/lib/business";
 import { useL, useMenuTranslate } from "@/lib/i18n";
+import { useNow } from "@/lib/use-now";
 import { haptic } from "@/lib/haptic";
 import type { MenuItem } from "@/types";
 
@@ -32,17 +33,11 @@ export default function Home() {
   const { student } = useStudentAuth();
   const { orders } = useMyOrders();
   const cartItems = useCart((s) => s.items);
-  const [now, setNow] = useState(() => new Date());
-  const featuredDept = defaultDept(now);
-  const { items: menu, loading: menuLoading } = useMenuItems(featuredDept);
+  // Null until the page is running in the browser: anything that depends on
+  // the clock renders after hydration.
+  const now = useNow();
 
-  useEffect(() => {
-    prefetchMenu(featuredDept === "breakfast" ? "lunch" : "breakfast");
-    const t = setInterval(() => setNow(new Date()), 60_000);
-    return () => clearInterval(t);
-  }, [featuredDept]);
-
-  const current = useMemo(() => (orders || []).filter((o) => isCurrent(o, now)), [orders, now]);
+  const current = useMemo(() => (orders && now ? orders.filter((o) => isCurrent(o, now)) : []), [orders, now]);
 
   // Recent dishes: the latest few picked-up orders with a different set of dishes.
   const recent = useMemo(() => {
@@ -59,17 +54,10 @@ export default function Home() {
     return out;
   }, [orders]);
 
-  // Today's picks: the counter's tagged specials first, otherwise the first dishes on the menu.
-  const picks = useMemo(() => {
-    const avail = menu.filter((i) => !isSoldOut(i));
-    const tagged = avail.filter((i) => (i.tags || []).some((t) => t === "daily_special" || t === "promotion"));
-    return (tagged.length ? tagged : avail).slice(0, 6);
-  }, [menu]);
-
   const cartCount = cartItems.reduce((n, i) => n + i.quantity, 0);
   const name = student ? student.displayName || student.studentName : null;
-  const m = taipeiMinutes(now);
-  const greeting = m < 11 * 60 ? l("早安", "Good morning") : m < 18 * 60 ? l("午安", "Good afternoon") : l("晚安", "Good evening");
+  const m = now ? taipeiMinutes(now) : null;
+  const greeting = m === null ? "" : m < 11 * 60 ? l("早安", "Good morning") : m < 18 * 60 ? l("午安", "Good afternoon") : l("晚安", "Good evening");
 
   return (
     <div className="flex-1 flex flex-col has-tabbar">
@@ -87,7 +75,7 @@ export default function Home() {
 
       <main className="flex-1 flex flex-col px-4 max-w-lg mx-auto w-full gap-6">
         <div className="px-1 -mt-2">
-          <p className="ios-subhead lg-ink-2">{name ? `${greeting}，${name}` : greeting}</p>
+          <p className="ios-subhead lg-ink-2 min-h-5">{greeting && (name ? `${greeting}，${name}` : greeting)}</p>
           <h1 className="ios-large-title lg-ink">{l("內湖高中熱食部", "NHSH Cafeteria")}</h1>
         </div>
 
@@ -151,34 +139,49 @@ export default function Home() {
           </section>
         )}
 
-        <section>
-          <div className="flex items-baseline justify-between px-1 pb-1.5">
-            <h2 className="ios-section-header !p-0">
-              {l(`今日推薦 · ${featuredDept === "lunch" ? "午餐部" : "早餐部"}`, `Today · ${featuredDept === "lunch" ? "Lunch" : "Breakfast"}`)}
-            </h2>
-            <Link href={`/menu?dept=${featuredDept}`} className="ios-subhead" style={{ color: "var(--tint)" }}>{l("看全部", "See all")}</Link>
-          </div>
-          {menuLoading ? (
-            <div className="flex gap-3 overflow-hidden" aria-busy="true">
-              {[0, 1, 2].map((i) => <div key={i} className="w-[140px] h-[196px] shrink-0 rounded-[var(--r-card)] bg-[var(--fill-3)] animate-pulse" />)}
-            </div>
-          ) : picks.length === 0 ? (
-            <p className="ios-card px-4 py-5 ios-subhead lg-ink-2">{l("今天的菜單還沒上架", "Today's menu isn't up yet")}</p>
-          ) : (
-            <div className="flex gap-3 overflow-x-auto scrollbar-none -mx-4 px-4 pb-1">
-              {picks.map((item) => <PickCard key={item.id} item={item} dept={featuredDept} />)}
-            </div>
-          )}
-        </section>
+        {now && <TodayPicks dept={defaultDept(now)} />}
       </main>
       <TabBar />
     </div>
   );
 }
 
-function DeptTile({ dept, now }: { dept: Dept; now: Date }) {
+/** Today's picks: the counter's tagged specials first, otherwise the first dishes on the menu. */
+function TodayPicks({ dept }: { dept: Dept }) {
   const l = useL();
-  const serving = isServing(dept, now);
+  const { items: menu, loading } = useMenuItems(dept);
+  useEffect(() => { prefetchMenu(dept === "breakfast" ? "lunch" : "breakfast"); }, [dept]);
+  const picks = useMemo(() => {
+    const avail = menu.filter((i) => !isSoldOut(i));
+    const tagged = avail.filter((i) => (i.tags || []).some((t) => t === "daily_special" || t === "promotion"));
+    return (tagged.length ? tagged : avail).slice(0, 6);
+  }, [menu]);
+  return (
+    <section>
+      <div className="flex items-baseline justify-between px-1 pb-1.5">
+        <h2 className="ios-section-header !p-0">
+          {l(`今日推薦 · ${dept === "lunch" ? "午餐部" : "早餐部"}`, `Today · ${dept === "lunch" ? "Lunch" : "Breakfast"}`)}
+        </h2>
+        <Link href={`/menu?dept=${dept}`} className="ios-subhead" style={{ color: "var(--tint)" }}>{l("看全部", "See all")}</Link>
+      </div>
+      {loading ? (
+        <div className="flex gap-3 overflow-hidden" aria-busy="true">
+          {[0, 1, 2].map((i) => <div key={i} className="w-[140px] h-[196px] shrink-0 rounded-[var(--r-card)] bg-[var(--fill-3)] animate-pulse" />)}
+        </div>
+      ) : picks.length === 0 ? (
+        <p className="ios-card px-4 py-5 ios-subhead lg-ink-2">{l("今天的菜單還沒上架", "Today's menu isn't up yet")}</p>
+      ) : (
+        <div className="flex gap-3 overflow-x-auto scrollbar-none -mx-4 px-4 pb-1">
+          {picks.map((item) => <PickCard key={item.id} item={item} dept={dept} />)}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function DeptTile({ dept, now }: { dept: Dept; now: Date | null }) {
+  const l = useL();
+  const serving = now ? isServing(dept, now) : false;
   const tint = dept === "lunch" ? "var(--tint-lunch)" : "var(--tint)";
   return (
     <Link href={`/menu?dept=${dept}`} className="ios-card px-4 py-4 flex flex-col gap-3 min-h-[124px] active:scale-[0.97] transition-transform">
@@ -193,7 +196,7 @@ function DeptTile({ dept, now }: { dept: Dept; now: Date }) {
         <span className="block ios-title3 lg-ink">{dept === "lunch" ? l("午餐部", "Lunch") : l("早餐部", "Breakfast")}</span>
         <span className="flex items-center gap-1.5 ios-footnote mt-0.5" style={{ color: serving ? "var(--sys-green)" : "var(--label-2)" }}>
           <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: serving ? "var(--sys-green)" : "var(--label-3)" }} aria-hidden="true" />
-          {servingLine(dept, now)}
+          {now ? servingLine(dept, now) : "\u00a0"}
         </span>
       </span>
     </Link>
