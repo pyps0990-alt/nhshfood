@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Let phones on the same Wi-Fi open `next dev` at the computer's LAN address.
+  // Dev server only; production builds ignore this.
+  allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "172.*.*.*"],
   experimental: {
     // React <ViewTransition> + route navigations: page slides and the tab lens morph.
     viewTransition: true,
