@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useMyOrders, isCurrent, type MyOrder } from "@/lib/my-orders";
 import { useNow } from "@/lib/use-now";
 import { useL } from "@/lib/i18n";
@@ -14,16 +14,39 @@ import { haptic } from "@/lib/haptic";
  * shows the student's live order, with its status updating as the counter
  * moves it along. Tap it to open a card with progress and pickup time.
  *
- * It sits just under the status bar and the page headers move down to make
- * room. It never goes into the status bar itself: iOS blurs that strip and
- * draws the clock and battery over it. (A true Live Activity on the lock
- * screen needs a native iOS app.)
+ * In the home-screen app on an iPhone with a Dynamic Island it hugs the real
+ * island, like a compact Live Activity: a status dot on the left, a progress
+ * ring on the right, kept between the clock and the battery. In Safari, which
+ * blurs the status bar strip, it sits just under the status bar and the page
+ * headers move down to make room. (A true Live Activity on the lock screen
+ * needs a native iOS app.)
  */
 
 // Most urgent first: an order you can collect now beats one still cooking.
 const PRIORITY: Record<string, number> = { ready: 0, confirmed: 1, pending: 2, awaiting_payment: 3 };
 const STEP: Record<string, number> = { awaiting_payment: 0, pending: 0, confirmed: 1, ready: 2 };
 const HIDDEN = ["/order/", "/admin", "/receiver", "/pos", "/login", "/register", "/onboarding"];
+
+type Mode = "wrap" | "band";
+let probe: HTMLDivElement | null = null;
+function readMode(): Mode {
+  const standalone =
+    window.matchMedia("(display-mode: standalone)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  if (!standalone) return "band";
+  if (!probe) {
+    probe = document.createElement("div");
+    probe.setAttribute("aria-hidden", "true");
+    probe.style.cssText = "position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none";
+    document.body.appendChild(probe);
+  }
+  // A top inset this tall only happens beside a hardware Dynamic Island.
+  return probe.offsetHeight >= 51 ? "wrap" : "band";
+}
+function subscribeMode(cb: () => void) {
+  window.addEventListener("resize", cb);
+  return () => window.removeEventListener("resize", cb);
+}
 
 // Same short pickup number the order page and the counter screen show.
 function shortNumber(o: MyOrder) {
@@ -35,6 +58,7 @@ export function OrderIsland() {
   const pathname = usePathname() || "/";
   const now = useNow();
   const { orders } = useMyOrders();
+  const mode = useSyncExternalStore(subscribeMode, readMode, () => "band" as Mode);
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const seenReady = useRef<Set<string> | null>(null);
@@ -78,13 +102,14 @@ export function OrderIsland() {
     return () => { document.removeEventListener("pointerdown", onDown); document.removeEventListener("keydown", onKey); };
   }, [open]);
 
-  // Give the page headers room below the pill.
+  // Under the status bar, give the page headers room below the pill.
+  const needsSpace = visible && mode === "band";
   useEffect(() => {
-    if (!visible) return;
+    if (!needsSpace) return;
     const root = document.documentElement;
     root.style.setProperty("--island-space", "44px");
     return () => { root.style.removeProperty("--island-space"); };
-  }, [visible]);
+  }, [needsSpace]);
 
   if (!visible) return null;
 
@@ -101,6 +126,7 @@ export function OrderIsland() {
     <div
       ref={boxRef}
       className="oi"
+      data-mode={mode}
       data-open={expanded ? "true" : "false"}
       data-s={order.status}
       style={{ viewTransitionName: "order-island" } as CSSProperties}
@@ -118,14 +144,31 @@ export function OrderIsland() {
         tabIndex={expanded ? -1 : 0}
         onClick={() => setOpen(true)}
       >
-        <span className="oi-lead">
-          <span className="oi-dot" />
-          <span className="oi-num">{shortNumber(order)}</span>
-        </span>
-        <span className="oi-trail">
-          <span className="oi-status">{statusText(order.status)}</span>
-          {extra > 0 && <span className="oi-more">+{extra}</span>}
-        </span>
+        {mode === "wrap" ? (
+          <>
+            {/* The middle is hidden behind the hardware island. */}
+            <span className="oi-dot" />
+            <svg className="oi-ring" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+              <circle cx="9" cy="9" r="7" fill="none" stroke="rgba(255,255,255,.2)" strokeWidth="2.5" />
+              <circle
+                cx="9" cy="9" r="7" fill="none" stroke="var(--oi-c)" strokeWidth="2.5" strokeLinecap="round"
+                pathLength="3" strokeDasharray={`${order.status === "ready" ? 3 : step + 1} 3`}
+                transform="rotate(-90 9 9)"
+              />
+            </svg>
+          </>
+        ) : (
+          <>
+            <span className="oi-lead">
+              <span className="oi-dot" />
+              <span className="oi-num">{shortNumber(order)}</span>
+            </span>
+            <span className="oi-trail">
+              <span className="oi-status">{statusText(order.status)}</span>
+              {extra > 0 && <span className="oi-more">+{extra}</span>}
+            </span>
+          </>
+        )}
       </button>
 
       {/* Expanded card */}
