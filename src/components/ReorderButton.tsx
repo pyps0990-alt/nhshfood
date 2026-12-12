@@ -25,7 +25,7 @@ export function ReorderButton({ order, className = "" }: { order: Pick<MyOrder, 
         return;
       }
       const q = missing.length ? `&missing=${encodeURIComponent(missing.join("、"))}` : "";
-      router.push(`/checkout?dept=${order.department}${q}`);
+      router.push(`/checkout?dept=${order.department}${q}`, { transitionTypes: ["nav-forward"] });
     } catch {
       setMsg(l("暫時無法加入，請稍後再試", "Couldn't add these right now"));
     } finally {

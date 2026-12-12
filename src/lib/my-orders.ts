@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useCart } from "./cart";
 import { useStudentAuth, useStudentAuthHydrated } from "./student-auth";
@@ -49,41 +49,91 @@ export function isStale(o: MyOrder, now: Date = new Date()): boolean {
   return isActiveStatus(o.status) && orderDay(o) < taipeiIsoDate(now);
 }
 
+// One shared poller for every screen that shows the student's orders (home,
+// orders, the order island), so they agree and the server gets one request
+// every 10 seconds instead of one per component.
+type OrdersSnapshot = { key: string; orders: MyOrder[] | null; error: "" | "load" | "auth" };
+const EMPTY: OrdersSnapshot = { key: "", orders: null, error: "" };
+let snapshot: OrdersSnapshot = EMPTY;
+const listeners = new Set<() => void>();
+let poller: { key: string; refs: number; timer: ReturnType<typeof setInterval>; onVisible: () => void } | null = null;
+
+function publish(next: Partial<OrdersSnapshot>) {
+  snapshot = { ...snapshot, ...next };
+  listeners.forEach((l) => l());
+}
+
+function subscribe(l: () => void) {
+  listeners.add(l);
+  return () => { listeners.delete(l); };
+}
+
+async function load(key: string) {
+  try {
+    const r = await fetch("/api/orders/mine", { cache: "no-store" });
+    if (poller?.key !== key || snapshot.key !== key) return;
+    if (r.status === 401) { publish({ error: "auth" }); return; }
+    if (!r.ok) throw new Error();
+    publish({ orders: await r.json(), error: "" });
+  } catch {
+    if (snapshot.key === key) publish({ error: "load" });
+  }
+}
+
+function attach(key: string) {
+  if (poller?.key === key) { poller.refs++; return; }
+  if (poller) release(poller.key, true);
+  if (snapshot.key !== key) publish({ key, orders: null, error: "" });
+  const onVisible = () => { if (!document.hidden) load(key); };
+  poller = { key, refs: 1, timer: setInterval(onVisible, 10000), onVisible };
+  document.addEventListener("visibilitychange", onVisible);
+  load(key);
+}
+
+function release(key: string, force = false) {
+  if (!poller || poller.key !== key) return;
+  if (!force && --poller.refs > 0) return;
+  clearInterval(poller.timer);
+  document.removeEventListener("visibilitychange", poller.onVisible);
+  poller = null;
+}
+
+/** Ask the shared poller for fresh orders now (after placing or cancelling one). */
+export function refreshMyOrders() {
+  if (poller) load(poller.key);
+}
+
 /**
  * The signed-in student's orders, refreshed every 10 seconds while the page
- * is visible. Guests get `null` orders and `signedIn: false`.
+ * is visible and whenever it comes back into view. Guests get `null` orders
+ * and `signedIn: false`.
  */
 export function useMyOrders({ redirectGuests = false }: { redirectGuests?: boolean } = {}) {
   const router = useRouter();
   const { student } = useStudentAuth();
   const hydrated = useStudentAuthHydrated();
-  const [orders, setOrders] = useState<MyOrder[] | null>(null);
-  const [error, setError] = useState("");
+  const snap = useSyncExternalStore(subscribe, () => snapshot, () => EMPTY);
+  const key = student?.id || "";
 
   useEffect(() => {
-    if (!hydrated) return;
-    if (!student) {
-      if (redirectGuests) router.replace("/login?next=/orders");
-      return;
-    }
-    let alive = true;
-    const load = () =>
-      fetch("/api/orders/mine", { cache: "no-store" })
-        .then(async (r) => {
-          if (!alive) return;
-          if (r.status === 401) { if (redirectGuests) router.replace("/login?next=/orders"); return; }
-          if (!r.ok) throw new Error();
-          setOrders(await r.json());
-          setError("");
-        })
-        .catch(() => alive && setError("load"));
-    load();
-    const iv = setInterval(() => { if (!document.hidden) load(); }, 10000);
-    return () => { alive = false; clearInterval(iv); };
-  }, [hydrated, student, router, redirectGuests]);
+    if (!hydrated || !key) return;
+    attach(key);
+    return () => release(key);
+  }, [hydrated, key]);
+
+  const mine = !!key && snap.key === key;
+  const mustSignIn = hydrated && (!key || (mine && snap.error === "auth"));
+  useEffect(() => {
+    if (redirectGuests && mustSignIn) router.replace("/login?next=/orders");
+  }, [redirectGuests, mustSignIn, router]);
 
   // A signed-out visitor never sees the last student's orders.
-  return { orders: student ? orders : null, error, hydrated, signedIn: !!student };
+  return {
+    orders: mine ? snap.orders : null,
+    error: mine && snap.error === "load" ? "load" : "",
+    hydrated,
+    signedIn: !!student,
+  };
 }
 
 /**

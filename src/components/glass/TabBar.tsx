@@ -66,13 +66,14 @@ export function TabBar() {
       aria-label="主要導覽"
       data-min={minimized}
       className="ios-tabbar lg-glass lg-materialize"
-      style={{ "--tab-count": TABS.length, "--tab-index": activeIndex } as React.CSSProperties}
+      style={{ "--tab-count": TABS.length, "--tab-index": activeIndex, viewTransitionName: "tabbar" } as React.CSSProperties}
     >
-      <span className="ios-tabbar-lens" aria-hidden="true" />
+      {/* Its own transition name lets the lens glide to the new tab while the page changes. */}
+      <span className="ios-tabbar-lens" aria-hidden="true" style={{ viewTransitionName: "tab-lens" }} />
       {TABS.map((t, i) => {
         const active = i === activeIndex;
         return (
-          <Link key={t.href} href={t.href} aria-current={active ? "page" : undefined} className="ios-tab" data-active={active}>
+          <Link key={t.href} href={t.href} transitionTypes={["tab"]} aria-current={active ? "page" : undefined} className="ios-tab" data-active={active}>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={active ? 2.2 : 1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               {t.icon}
             </svg>

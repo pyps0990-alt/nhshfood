@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCart } from "@/lib/cart";
+import { refreshMyOrders } from "@/lib/my-orders";
 import { useStudentAuth, useStudentAuthHydrated } from "@/lib/student-auth";
 import { createOrderSecure, checkSchoolLocation } from "@/lib/hooks";
 import { useL, useMenuTranslate } from "@/lib/i18n";
@@ -108,7 +109,8 @@ export function CheckoutScreen() {
         window.location.href = result.redirectUrl;
         return;
       }
-      router.replace(`/order/${result.id}?new=1`);
+      refreshMyOrders();
+      router.replace(`/order/${result.id}?new=1`, { transitionTypes: ["nav-forward"] });
     } catch (err) {
       setError(err instanceof Error ? err.message : l("下單失敗，請再試一次", "Couldn't place the order. Please try again."));
       setPhase("idle");
@@ -156,7 +158,7 @@ export function CheckoutScreen() {
           </p>
         )}
 
-        <Section title={l("餐點", "Your order")} action={<Link href={`/menu?dept=${dept}`} className="text-[15px] font-medium" style={{ color: "var(--tint)" }}>{l("加點", "Add more")}</Link>}>
+        <Section title={l("餐點", "Your order")} action={<Link href={`/menu?dept=${dept}`} transitionTypes={["nav-back"]} className="text-[15px] font-medium" style={{ color: "var(--tint)" }}>{l("加點", "Add more")}</Link>}>
           <div className="lg-list">
             {items.map((ci) => (
               <div key={ci.menuItem.id} className="lg-row">
@@ -218,7 +220,7 @@ export function CheckoutScreen() {
         </Section>
       </main>
 
-      <div className="fixed inset-x-0 bottom-0 z-40">
+      <div className="fixed inset-x-0 bottom-0 z-40" style={{ viewTransitionName: "action-bar" }}>
         <div className="lg-glass" style={{ borderRadius: 0, paddingBottom: "calc(12px + env(safe-area-inset-bottom))" }}>
         <div className="max-w-xl mx-auto px-4 pt-3 space-y-2">
           {error && <p className="text-[14px] font-medium text-red-500 px-1" role="alert">{error}</p>}

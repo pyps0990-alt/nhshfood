@@ -3,6 +3,7 @@
 import { ReactNode, useEffect } from "react";
 import { useThemeEffect } from "@/lib/theme";
 import { PageTransition } from "./PageTransition";
+import { OrderIsland } from "./OrderIsland";
 import { useStudentAuth, useStudentAuthHydrated } from "@/lib/student-auth";
 
 export default function Providers({ children }: { children: ReactNode }) {
@@ -36,5 +37,10 @@ export default function Providers({ children }: { children: ReactNode }) {
       .catch(() => {});
   }, [hydrated, hasStudent]);
 
-  return <PageTransition>{children}</PageTransition>;
+  return (
+    <>
+      <OrderIsland />
+      <PageTransition>{children}</PageTransition>
+    </>
+  );
 }

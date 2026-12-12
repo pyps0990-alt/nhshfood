@@ -72,7 +72,7 @@ export function BackButton({ href, onClick, smoke = false }: { href?: string; on
     </svg>
   );
   if (onClick) return <button type="button" onClick={onClick} aria-label="返回" className={cls}>{icon}</button>;
-  return <Link href={href || "/"} aria-label="返回" className={cls}>{icon}</Link>;
+  return <Link href={href || "/"} transitionTypes={["nav-back"]} aria-label="返回" className={cls}>{icon}</Link>;
 }
 
 export function IconButton({ href, onClick, label, children, smoke = false }: { href?: string; onClick?: () => void; label: string; children: ReactNode; smoke?: boolean }) {

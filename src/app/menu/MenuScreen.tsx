@@ -41,7 +41,7 @@ export function MenuScreen() {
     setDept(d);
     setActive("");
     window.scrollTo({ top: 0 });
-    router.replace(`/menu?dept=${d}`, { scroll: false });
+    router.replace(`/menu?dept=${d}`, { scroll: false, transitionTypes: ["tab"] });
   }
 
   // Available dishes first within each category; sold-out ones sink to the end.

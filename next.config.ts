@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  experimental: {
+    // React <ViewTransition> + route navigations: page slides and the tab lens morph.
+    viewTransition: true,
+  },
   compress: true,
   poweredByHeader: false,
   reactStrictMode: true,

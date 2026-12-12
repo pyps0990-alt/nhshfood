@@ -16,9 +16,10 @@ export function CartBar({ department }: { department: string }) {
   const total = mine.reduce((n, i) => n + i.menuItem.price * i.quantity, 0);
   if (count === 0) return null;
   return (
-    <div className="lg-float lg-materialize" data-above-tabbar="">
+    <div className="lg-float lg-materialize" data-above-tabbar="" style={{ viewTransitionName: "action-bar" }}>
       <Link
         href={`/checkout?dept=${department}`}
+        transitionTypes={["nav-forward"]}
         data-dept={department}
         className="lg-glass-prominent lg-btn w-full !min-h-[56px] !justify-between !pl-5 !pr-5"
       >

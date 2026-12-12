@@ -131,7 +131,7 @@ export default function MePage() {
                 </div>
               </div>
             )}
-            <Link href="/wallet" className="lg-row">
+            <Link href="/wallet" transitionTypes={["nav-forward"]} className="lg-row">
               <span className="flex-1 ios-body lg-ink">{l("校園錢包", "Campus wallet")}</span>
               <span className="ios-body lg-ink-2 tabular-nums">{balance === null || !student ? "—" : `$${balance}`}</span>
               <Chevron />
@@ -170,7 +170,7 @@ export default function MePage() {
                 <Chevron />
               </button>
             )}
-            <Link href="/profile" className="lg-row">
+            <Link href="/profile" transitionTypes={["nav-forward"]} className="lg-row">
               <span className="flex-1 ios-body lg-ink">{l("個人資料與密碼", "Profile and password")}</span>
               <Chevron />
             </Link>

@@ -2,41 +2,106 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* === View Transitions (cross-document) === */
-@view-transition {
-  navigation: auto;
+/* === Page transitions (React <ViewTransition>, see PageTransition.tsx) ===
+   Links say what kind of move they are: nav-forward, nav-back, tab, or none
+   (a plain fade). The page content animates; the root stays put, the tab bar
+   stays anchored with its lens gliding to the new tab, and the cart bar morphs
+   into the checkout bar. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  @keyframes vt-fade-slide-out {
-    0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-    100% { opacity: 0; transform: translate3d(-12px, 0, 0) scale(0.98); }
-  }
-  @keyframes vt-fade-slide-in {
-    0% { opacity: 0; transform: translate3d(12px, 0, 0) scale(0.98); }
-    100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-  }
+@keyframes vt-out-left   { to   { transform: translate3d(-48px, 0, 0); opacity: 0; } }
+@keyframes vt-in-right   { from { transform: translate3d(48px, 0, 0);  opacity: 0; } }
+@keyframes vt-out-right  { to   { transform: translate3d(48px, 0, 0);  opacity: 0; } }
+@keyframes vt-in-left    { from { transform: translate3d(-48px, 0, 0); opacity: 0; } }
+@keyframes vt-fade-out   { to   { opacity: 0; } }
+@keyframes vt-fade-in    { from { opacity: 0; } }
+@keyframes vt-rise-in    { from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.99); } }
+@keyframes vt-sink-out   { to   { opacity: 0; transform: scale(0.99); } }
+@keyframes vt-bar-out    { to   { transform: translate3d(0, 120%, 0); opacity: 0; } }
+@keyframes vt-bar-in     { from { transform: translate3d(0, 120%, 0); opacity: 0; } }
 
-  ::view-transition-group(root) {
-    animation-duration: 0.28s;
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  ::view-transition-old(root) {
-    animation-name: vt-fade-slide-out;
-  }
-  ::view-transition-new(root) {
-    animation-name: vt-fade-slide-in;
-  }
+/* Forward: the new page slides in from the right over the old one. */
+::view-transition-old(.nav-forward) {
+  animation: 200ms ease-out both vt-out-left;
+}
+::view-transition-new(.nav-forward) {
+  animation: 380ms var(--ease-spring) 40ms both vt-in-right;
+}
+/* Back: the reverse. */
+::view-transition-old(.nav-back) {
+  animation: 200ms ease-out both vt-out-right;
+}
+::view-transition-new(.nav-back) {
+  animation: 380ms var(--ease-spring) 40ms both vt-in-left;
+}
+/* Tabs: a quick fade with a slight rise, like switching tabs in an iOS app. */
+::view-transition-old(.tab-switch) {
+  animation: 140ms ease-out both vt-sink-out;
+}
+::view-transition-new(.tab-switch) {
+  animation: 300ms var(--ease-spring) 60ms both vt-rise-in;
+}
+/* Anything else: a soft crossfade. */
+::view-transition-old(.page-fade) {
+  animation: 160ms ease-out both vt-fade-out;
+}
+::view-transition-new(.page-fade) {
+  animation: 240ms ease-out 40ms both vt-fade-in;
+}
 
-  ::view-transition-group(page-content) {
-    animation-duration: 0.32s;
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  ::view-transition-old(page-content) {
-    animation-name: vt-fade-slide-out;
-  }
-  ::view-transition-new(page-content) {
-    animation-name: vt-fade-slide-in;
+/* Tab bar: stays still between tab pages, slides away when a page has none. */
+::view-transition-group(tabbar) {
+  animation-duration: 0s;
+  z-index: 50;
+}
+::view-transition-old(tabbar):only-child {
+  animation: 220ms ease-in both vt-bar-out;
+}
+::view-transition-new(tabbar):only-child {
+  animation: 360ms var(--ease-spring) both vt-bar-in;
+}
+::view-transition-image-pair(tabbar) {
+  isolation: auto;
+}
+/* The lens glides from the old tab to the new one. */
+::view-transition-group(tab-lens) {
+  animation-duration: 420ms;
+  animation-timing-function: var(--ease-spring);
+  z-index: 51;
+}
+/* Cart bar <-> checkout bar morph. */
+::view-transition-group(action-bar) {
+  animation-duration: 420ms;
+  animation-timing-function: var(--ease-spring);
+  z-index: 49;
+}
+::view-transition-old(action-bar):only-child {
+  animation: 200ms ease-in both vt-bar-out;
+}
+::view-transition-new(action-bar):only-child {
+  animation: 360ms var(--ease-spring) both vt-bar-in;
+}
+/* The order island never moves during a page change. */
+::view-transition-group(order-island) {
+  animation: none;
+  z-index: 60;
+}
+::view-transition-old(order-island) {
+  display: none;
+}
+::view-transition-new(order-island) {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
   }
 }
 
@@ -678,7 +743,9 @@ body, .dark body { background: transparent !important; color: var(--label); font
    under it, iOS 27 shows a uniform frosted bar with a soft scroll edge. */
 .lg-nav {
   position: sticky; top: 0; z-index: 30;
-  padding-top: env(safe-area-inset-top);
+  /* --island-space: room under the order island when it can't sit in the status bar. */
+  padding-top: calc(env(safe-area-inset-top) + var(--island-space, 0px));
+  transition: padding-top 0.45s var(--ease-spring);
   background: transparent;
   transition: background-color 0.3s ease, -webkit-backdrop-filter 0.3s ease, backdrop-filter 0.3s ease;
 }
@@ -814,3 +881,107 @@ html[data-glass="off"] .lg-sheet, html[data-glass="off"] .lg-nav[data-scrolled="
 .lg-float[data-above-tabbar] { bottom: calc(84px + env(safe-area-inset-bottom)); }
 /* Pages with both the tab bar and a floating bar above it */
 .has-tabbar-float { padding-bottom: calc(160px + env(safe-area-inset-bottom)); }
+
+
+/* ── Order island (OrderIsland.tsx) ─────────────────────────────────
+   Black in both themes, like the hardware Dynamic Island. "wrap" hugs the
+   real island in a home-screen app; "band" sits under the status bar. */
+.oi {
+  --oi-w: 216px; --oi-h: 36px; --oi-top: calc(env(safe-area-inset-top) + 5px);
+  --oi-open-w: min(calc(100vw - 16px), 384px); --oi-open-h: 164px; --oi-pad-top: 12px;
+  position: fixed; left: 50%; top: var(--oi-top); z-index: 60;
+  width: var(--oi-w); height: var(--oi-h);
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: #000; color: #fff;
+  overflow: hidden;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  transition: width 0.5s var(--ease-spring), height 0.5s var(--ease-spring),
+    border-radius 0.5s var(--ease-spring), box-shadow 0.3s ease;
+  animation: oi-in 0.55s var(--ease-spring) both;
+  -webkit-tap-highlight-color: transparent;
+}
+.oi[data-mode="wrap"] {
+  /* The hardware island is about 126 x 37 points, 11-14 points from the top. */
+  --oi-w: 262px; --oi-h: 37px; --oi-top: calc(env(safe-area-inset-top) - 48px);
+  --oi-open-h: 188px; --oi-pad-top: 44px;
+  box-shadow: none;
+}
+.oi[data-open="true"] {
+  width: var(--oi-open-w); height: var(--oi-open-h);
+  border-radius: 34px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+}
+@keyframes oi-in {
+  from { transform: translateX(-50%) scale(0.55, 0.8); opacity: 0; }
+}
+
+.oi-compact {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 0 14px;
+  font-size: 14px; font-weight: 600; letter-spacing: -0.01em;
+  transition: opacity 0.2s ease, filter 0.3s ease;
+}
+.oi[data-mode="wrap"] .oi-compact { justify-content: space-between; padding: 0 12px 0 13px; }
+.oi[data-open="true"] .oi-compact { opacity: 0; filter: blur(4px); pointer-events: none; }
+.oi-lead, .oi-trail { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.oi-num { font-variant-numeric: tabular-nums; }
+.oi-status { color: var(--oi-c); }
+.oi-more { font-size: 12px; padding: 1px 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.16); }
+
+.oi { --oi-c: #FF9F0A; }
+.oi[data-s="confirmed"] { --oi-c: #0A84FF; }
+.oi[data-s="ready"] { --oi-c: #30D158; }
+.oi-dot {
+  width: 8px; height: 8px; border-radius: 99px; flex: none;
+  background: var(--oi-c); box-shadow: 0 0 0 0 var(--oi-c);
+}
+.oi[data-s="ready"] .oi-dot, .oi[data-s="confirmed"] .oi-dot { animation: oi-pulse 1.8s ease-out infinite; }
+@keyframes oi-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--oi-c) 70%, transparent); }
+  100% { box-shadow: 0 0 0 7px transparent; }
+}
+
+.oi-card {
+  position: absolute; left: 0; top: 0; width: var(--oi-open-w); height: var(--oi-open-h);
+  padding: var(--oi-pad-top) 18px 16px;
+  display: flex; flex-direction: column; gap: 14px;
+  opacity: 0; transform: scale(0.94); transform-origin: 50% 0; filter: blur(6px);
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.45s var(--ease-spring), filter 0.3s ease;
+}
+.oi[data-open="true"] .oi-card {
+  opacity: 1; transform: none; filter: none; pointer-events: auto;
+  transition-delay: 0.1s;
+}
+.oi-card-top { display: flex; align-items: center; justify-content: space-between; text-align: left; }
+.oi-card-num { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; display: inline-flex; align-items: baseline; gap: 8px; }
+.oi-card-dept { font-size: 13px; font-weight: 500; color: rgba(255, 255, 255, 0.6); }
+.oi-card-status { display: inline-flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 600; color: var(--oi-c); }
+
+.oi-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.oi-step { display: flex; flex-direction: column; gap: 6px; }
+.oi-step-bar { height: 5px; border-radius: 99px; background: rgba(255, 255, 255, 0.16); position: relative; overflow: hidden; }
+.oi-step[data-done] .oi-step-bar { background: var(--oi-c); }
+.oi-step[data-current] .oi-step-bar::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--oi-c);
+  animation: oi-fill 1.6s ease-in-out infinite alternate;
+}
+@keyframes oi-fill { from { transform: translateX(-70%); } to { transform: translateX(0); } }
+.oi-step-label { font-size: 12px; color: rgba(255, 255, 255, 0.5); }
+.oi-step[data-done] .oi-step-label, .oi-step[data-current] .oi-step-label { color: #fff; }
+
+.oi-card-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: auto; }
+.oi-items { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oi-time { font-size: 12px; color: rgba(255, 255, 255, 0.6); margin-top: 2px; }
+.oi-link {
+  flex: none; padding: 8px 14px; border-radius: 99px;
+  background: rgba(255, 255, 255, 0.16); font-size: 14px; font-weight: 600;
+}
+.oi-link:active { background: rgba(255, 255, 255, 0.26); }
+
+@media (prefers-reduced-motion: reduce) {
+  .oi, .oi-card, .oi-compact { transition-duration: 0s; animation: none; }
+  .oi-dot, .oi-step-bar::after { animation: none !important; }
+}

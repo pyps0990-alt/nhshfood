@@ -64,7 +64,7 @@ export default function Home() {
       <header className="lg-nav" data-scrolled="false">
         <div className="max-w-lg mx-auto h-[56px] px-4 flex items-center justify-end gap-2">
           {student ? (
-            <Link href="/me" aria-label={l("我的", "Me")} className="w-10 h-10 rounded-full lg-tinted grid place-items-center text-[16px] font-semibold">
+            <Link href="/me" transitionTypes={["tab"]} aria-label={l("我的", "Me")} className="w-10 h-10 rounded-full lg-tinted grid place-items-center text-[16px] font-semibold">
               {(name || "?").charAt(0)}
             </Link>
           ) : (
@@ -85,7 +85,7 @@ export default function Home() {
             {current.slice(0, 2).map((o) => {
               const ready = o.status === "ready";
               return (
-                <Link key={o.id} href={`/order/${o.id}`} className="ios-card flex items-center gap-4 px-4 py-4 active:scale-[0.985] transition-transform"
+                <Link key={o.id} href={`/order/${o.id}`} transitionTypes={["nav-forward"]} className="ios-card flex items-center gap-4 px-4 py-4 active:scale-[0.985] transition-transform"
                   style={ready ? { background: "color-mix(in srgb, var(--sys-green) 14%, var(--sys-bg-2))" } : undefined}>
                   <span className="text-[34px] leading-none font-bold lg-ink tabular-nums" style={{ fontFamily: "var(--font-rounded)" }}>
                     #{String(o.orderNumber).slice(-4)}
@@ -104,7 +104,7 @@ export default function Home() {
               );
             })}
             {current.length > 2 && (
-              <Link href="/orders" className="block text-center ios-subhead" style={{ color: "var(--tint)" }}>{l(`還有 ${current.length - 2} 筆進行中`, `${current.length - 2} more in progress`)}</Link>
+              <Link href="/orders" transitionTypes={["tab"]} className="block text-center ios-subhead" style={{ color: "var(--tint)" }}>{l(`還有 ${current.length - 2} 筆進行中`, `${current.length - 2} more in progress`)}</Link>
             )}
           </section>
         )}
@@ -115,7 +115,7 @@ export default function Home() {
         </section>
 
         {cartCount > 0 && (
-          <Link href="/checkout" className="ios-card flex items-center gap-3 px-4 py-3.5">
+          <Link href="/checkout" transitionTypes={["nav-forward"]} className="ios-card flex items-center gap-3 px-4 py-3.5">
             <span className="flex-1 ios-body lg-ink">{l(`購物車有 ${cartCount} 件餐點`, `${cartCount} in your cart`)}</span>
             <span className="ios-subhead font-semibold" style={{ color: "var(--tint)" }}>{l("去結帳", "Checkout")}</span>
           </Link>
@@ -162,7 +162,7 @@ function TodayPicks({ dept }: { dept: Dept }) {
         <h2 className="ios-section-header !p-0">
           {l(`今日推薦 · ${dept === "lunch" ? "午餐部" : "早餐部"}`, `Today · ${dept === "lunch" ? "Lunch" : "Breakfast"}`)}
         </h2>
-        <Link href={`/menu?dept=${dept}`} className="ios-subhead" style={{ color: "var(--tint)" }}>{l("看全部", "See all")}</Link>
+        <Link href={`/menu?dept=${dept}`} transitionTypes={["tab"]} className="ios-subhead" style={{ color: "var(--tint)" }}>{l("看全部", "See all")}</Link>
       </div>
       {loading ? (
         <div className="flex gap-3 overflow-hidden" aria-busy="true">
@@ -184,7 +184,7 @@ function DeptTile({ dept, now }: { dept: Dept; now: Date | null }) {
   const serving = now ? isServing(dept, now) : false;
   const tint = dept === "lunch" ? "var(--tint-lunch)" : "var(--tint)";
   return (
-    <Link href={`/menu?dept=${dept}`} className="ios-card px-4 py-4 flex flex-col gap-3 min-h-[124px] active:scale-[0.97] transition-transform">
+    <Link href={`/menu?dept=${dept}`} transitionTypes={["tab"]} className="ios-card px-4 py-4 flex flex-col gap-3 min-h-[124px] active:scale-[0.97] transition-transform">
       <span className="w-11 h-11 rounded-[13px] grid place-items-center text-white" style={{ background: tint }} aria-hidden="true">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
           {dept === "lunch"

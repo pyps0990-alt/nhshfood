@@ -94,7 +94,7 @@ function OrderRow({ order: o, past = false }: { order: MyOrder; past?: boolean }
   const time = o.pickupTime || (o.createdAt ? new Date(o.createdAt).toLocaleTimeString("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hour12: false }) : "");
   return (
     <div className="lg-row !items-center">
-      <Link href={`/order/${o.id}`} className="flex-1 min-w-0 flex items-center gap-3">
+      <Link href={`/order/${o.id}`} transitionTypes={["nav-forward"]} className="flex-1 min-w-0 flex items-center gap-3">
         <span className="shrink-0 w-[60px] text-[19px] font-bold lg-ink tabular-nums" style={{ fontFamily: "var(--font-rounded)" }}>
           #{String(o.orderNumber).slice(-4)}
         </span>
