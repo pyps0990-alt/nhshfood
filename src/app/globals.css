@@ -884,8 +884,8 @@ html[data-glass="off"] .lg-sheet, html[data-glass="off"] .lg-nav[data-scrolled="
 
 
 /* ── Order island (OrderIsland.tsx) ─────────────────────────────────
-   Black in both themes, like the hardware Dynamic Island. "wrap" hugs the
-   real island in a home-screen app; "band" sits under the status bar. */
+   Black in both themes, like the hardware Dynamic Island. Sits just under
+   the status bar; iOS blurs the status bar strip, so nothing goes there. */
 .oi {
   --oi-w: 216px; --oi-h: 36px; --oi-top: calc(env(safe-area-inset-top) + 5px);
   --oi-open-w: min(calc(100vw - 16px), 384px); --oi-open-h: 164px; --oi-pad-top: 12px;
@@ -900,12 +900,6 @@ html[data-glass="off"] .lg-sheet, html[data-glass="off"] .lg-nav[data-scrolled="
     border-radius 0.5s var(--ease-spring), box-shadow 0.3s ease;
   animation: oi-in 0.55s var(--ease-spring) both;
   -webkit-tap-highlight-color: transparent;
-}
-.oi[data-mode="wrap"] {
-  /* The hardware island is about 126 x 37 points, 11-14 points from the top. */
-  --oi-w: 262px; --oi-h: 37px; --oi-top: calc(env(safe-area-inset-top) - 48px);
-  --oi-open-h: 188px; --oi-pad-top: 44px;
-  box-shadow: none;
 }
 .oi[data-open="true"] {
   width: var(--oi-open-w); height: var(--oi-open-h);
@@ -923,7 +917,6 @@ html[data-glass="off"] .lg-sheet, html[data-glass="off"] .lg-nav[data-scrolled="
   font-size: 14px; font-weight: 600; letter-spacing: -0.01em;
   transition: opacity 0.2s ease, filter 0.3s ease;
 }
-.oi[data-mode="wrap"] .oi-compact { justify-content: space-between; padding: 0 12px 0 13px; }
 .oi[data-open="true"] .oi-compact { opacity: 0; filter: blur(4px); pointer-events: none; }
 .oi-lead, .oi-trail { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
 .oi-num { font-variant-numeric: tabular-nums; }

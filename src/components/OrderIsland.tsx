@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useMyOrders, isCurrent, type MyOrder } from "@/lib/my-orders";
 import { useNow } from "@/lib/use-now";
 import { useL } from "@/lib/i18n";
@@ -14,10 +14,10 @@ import { haptic } from "@/lib/haptic";
  * shows the student's live order, with its status updating as the counter
  * moves it along. Tap it to open a card with progress and pickup time.
  *
- * On an iPhone with a Dynamic Island, running as a home-screen app, the pill
- * wraps around the real island the way a Live Activity does. Anywhere else it
- * sits just under the status bar and the page headers move down to make room.
- * (A true Live Activity on the lock screen needs a native iOS app.)
+ * It sits just under the status bar and the page headers move down to make
+ * room. It never goes into the status bar itself: iOS blurs that strip and
+ * draws the clock and battery over it. (A true Live Activity on the lock
+ * screen needs a native iOS app.)
  */
 
 // Most urgent first: an order you can collect now beats one still cooking.
@@ -25,26 +25,9 @@ const PRIORITY: Record<string, number> = { ready: 0, confirmed: 1, pending: 2, a
 const STEP: Record<string, number> = { awaiting_payment: 0, pending: 0, confirmed: 1, ready: 2 };
 const HIDDEN = ["/order/", "/admin", "/receiver", "/pos", "/login", "/register", "/onboarding"];
 
-type Mode = "wrap" | "band";
-let probe: HTMLDivElement | null = null;
-function readMode(): Mode {
-  if (!probe) {
-    probe = document.createElement("div");
-    probe.setAttribute("aria-hidden", "true");
-    probe.style.cssText = "position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none";
-    document.body.appendChild(probe);
-  }
-  // A top inset this tall only happens beside a hardware Dynamic Island with
-  // the page drawn under the status bar (standalone, black-translucent).
-  return probe.offsetHeight >= 51 ? "wrap" : "band";
-}
-function subscribeMode(cb: () => void) {
-  window.addEventListener("resize", cb);
-  return () => window.removeEventListener("resize", cb);
-}
-
+// Same short pickup number the order page and the counter screen show.
 function shortNumber(o: MyOrder) {
-  return `#${o.orderNumber}`;
+  return `#${o.orderNumber.length > 6 ? o.orderNumber.slice(-4) : o.orderNumber}`;
 }
 
 export function OrderIsland() {
@@ -52,7 +35,6 @@ export function OrderIsland() {
   const pathname = usePathname() || "/";
   const now = useNow();
   const { orders } = useMyOrders();
-  const mode = useSyncExternalStore(subscribeMode, readMode, () => "band" as Mode);
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const seenReady = useRef<Set<string> | null>(null);
@@ -96,14 +78,13 @@ export function OrderIsland() {
     return () => { document.removeEventListener("pointerdown", onDown); document.removeEventListener("keydown", onKey); };
   }, [open]);
 
-  // Outside a hardware island, give the page headers room below the pill.
-  const needsSpace = visible && mode === "band";
+  // Give the page headers room below the pill.
   useEffect(() => {
-    if (!needsSpace) return;
+    if (!visible) return;
     const root = document.documentElement;
     root.style.setProperty("--island-space", "44px");
     return () => { root.style.removeProperty("--island-space"); };
-  }, [needsSpace]);
+  }, [visible]);
 
   if (!visible) return null;
 
@@ -120,7 +101,6 @@ export function OrderIsland() {
     <div
       ref={boxRef}
       className="oi"
-      data-mode={mode}
       data-open={expanded ? "true" : "false"}
       data-s={order.status}
       style={{ viewTransitionName: "order-island" } as CSSProperties}
@@ -144,7 +124,7 @@ export function OrderIsland() {
         </span>
         <span className="oi-trail">
           <span className="oi-status">{statusText(order.status)}</span>
-          {extra > 0 && mode === "band" && <span className="oi-more">+{extra}</span>}
+          {extra > 0 && <span className="oi-more">+{extra}</span>}
         </span>
       </button>
 
