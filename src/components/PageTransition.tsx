@@ -1,31 +1,20 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-import { useRef, useEffect, useState, type ReactNode } from "react";
+import { ViewTransition, type ReactNode } from "react";
 
+/**
+ * Animates every in-app navigation with the browser's View Transitions API.
+ * The kind of move picks the animation: links tagged "nav-forward" slide in
+ * from the right, "nav-back" slides back, "tab" fades between tabs, and any
+ * other navigation gets a short fade. Browsers without support just swap.
+ */
 export function PageTransition({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
-  const prevPath = useRef(pathname);
-  const [entering, setEntering] = useState(false);
-
-  useEffect(() => {
-    if (prevPath.current !== pathname) {
-      prevPath.current = pathname;
-      setEntering(true);
-      const id = requestAnimationFrame(() => setEntering(false));
-      return () => cancelAnimationFrame(id);
-    }
-  }, [pathname]);
-
   return (
-    <div
-      className="flex-1 flex flex-col"
-      style={{
-        viewTransitionName: "page-content",
-        animation: entering ? "page-enter 0.3s cubic-bezier(0.22, 1, 0.36, 1) both" : undefined,
-      }}
+    <ViewTransition
+      update={{ "nav-forward": "nav-forward", "nav-back": "nav-back", tab: "tab-switch", default: "page-fade" }}
+      default="none"
     >
-      {children}
-    </div>
+      <div className="flex-1 flex flex-col">{children}</div>
+    </ViewTransition>
   );
 }

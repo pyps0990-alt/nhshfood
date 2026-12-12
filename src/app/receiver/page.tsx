@@ -238,7 +238,7 @@ export default function ReceiverPage() {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-stone-500">付款狀態</span>
-                      <span className="text-amber-400 font-medium">現金（未付款）</span>
+                      <PaymentBadge method={order.paymentMethod} status={order.paymentStatus} />
                     </div>
                     <div className="flex justify-between">
                       <span className="text-stone-500">備註</span>
@@ -283,4 +283,16 @@ export default function ReceiverPage() {
       </main>
     </div>
   );
+}
+
+/** What the counter must do about money for this order. */
+function PaymentBadge({ method, status }: { method?: string; status?: string }) {
+  const paid = status === "paid";
+  if (method === "wallet" || method === "ecpay") {
+    const label = method === "wallet" ? "校園錢包" : "線上付款";
+    return paid
+      ? <span className="text-emerald-400 font-medium">{label}・已付款</span>
+      : <span className="text-red-400 font-medium">{label}・尚未付款</span>;
+  }
+  return <span className="text-amber-400 font-medium">現金・取餐時收款</span>;
 }

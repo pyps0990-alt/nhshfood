@@ -25,7 +25,7 @@ export function OrderLookup() {
         return;
       }
       const data = await res.json();
-      router.push(`/order/${data.id}`);
+      router.push(`/order/${data.id}`, { transitionTypes: ["nav-forward"] });
     } catch {
       setError("網路錯誤，請稍後再試");
     } finally {

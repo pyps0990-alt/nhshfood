@@ -145,7 +145,7 @@ export default function ProfilePage() {
   return (
     <div className="flex-1 flex flex-col">
       <header data-solid="true" className="lg-nav px-5 py-4 flex items-center gap-3">
-        <BackButton href="/" />
+        <BackButton href="/me" />
         <h1 className="text-lg font-bold lg-ink">個人設定</h1>
       </header>
 

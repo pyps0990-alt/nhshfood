@@ -45,6 +45,8 @@ export interface Order {
   pickupDate: string | null;
   pickupTime: string | null;
   createdAt: string;
+  paymentMethod?: "cash" | "wallet" | "ecpay" | string;
+  paymentStatus?: "unpaid" | "paid" | string;
   items: {
     menuItemId: string;
     name: string;
